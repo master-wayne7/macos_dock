@@ -31,14 +31,14 @@ class MyHomePage extends StatefulWidget {
 }
 
 class _MyHomePageState extends State<MyHomePage> {
-  double scaleFactor = 1.5;
-  double translateFactor = 1.5;
-  double radiusFactor = 5;
-  double iconSpacing = 8.0;
-  bool enableReordering = false;
-  Axis direction = Axis.vertical;
-  Duration animationDuration = const Duration(milliseconds: 200);
-
+  double _scaleFactor = 0.5;
+  double _crossTranslateFactor = -0.1;
+  double _crossAxisPosition = 0;
+  double _radiusFactor = 5;
+  double _iconSpacing = 8.0;
+  bool _enableReordering = false;
+  Axis _direction = Axis.horizontal;
+  Duration _animationDuration = const Duration(milliseconds: 200);
   // List to store dock items
   List<String> dockItems = [
     'assets/Finder.png',
@@ -63,96 +63,141 @@ class _MyHomePageState extends State<MyHomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final screenSize = MediaQuery.of(context).size;
     return Scaffold(
       body: Stack(
+        fit: StackFit.expand,
+        alignment: Alignment.center,
         children: [
           // Control panel
-          Card(
-            margin: const EdgeInsets.all(16),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SwitchListTile(
-                    title: const Text('Enable Reordering'),
-                    value: enableReordering,
-                    onChanged: (value) {
-                      setState(() {
-                        enableReordering = value;
-                      });
-                    },
-                  ),
-                  const Divider(),
-                  _buildSlider(
-                    "Scale Factor",
-                    scaleFactor,
-                    (value) => setState(
-                      () => scaleFactor = value,
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: screenSize.width * 0.1,
+              vertical: screenSize.height * 0.1,
+            ),
+            child: Card(
+              margin: const EdgeInsets.all(16),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: ListView(
+                  children: [
+                    SwitchListTile(
+                      title: const Text('Enable Reordering'),
+                      value: _enableReordering,
+                      onChanged: (value) {
+                        setState(() {
+                          _enableReordering = value;
+                        });
+                      },
                     ),
-                    max: 5,
-                  ),
-                  _buildSlider(
-                    "Translate Factor",
-                    translateFactor,
-                    (value) => setState(
-                      () => translateFactor = value,
+                    SwitchListTile(
+                      title: const Text('Is Horizontal'),
+                      value: _direction == Axis.horizontal,
+                      onChanged: (value) {
+                        setState(() {
+                          _direction = value ? Axis.horizontal : Axis.vertical;
+                        });
+                      },
                     ),
-                    max: 5,
-                  ),
-                  _buildSlider(
-                    "Radius Factor",
-                    radiusFactor,
-                    (value) => setState(
-                      () => radiusFactor = value,
+                    _buildSlider(
+                      "Cross Axis Position",
+                      _crossAxisPosition,
+                      (value) => setState(
+                        () => _crossAxisPosition = value,
+                      ),
+                      min: 0,
+                      max: 0.9,
                     ),
-                    max: 15,
-                  ),
-                  _buildSlider(
-                    "Icon Spacing",
-                    iconSpacing,
-                    (value) => setState(
-                      () => iconSpacing = value,
+                    const Divider(),
+                    _buildSlider(
+                      "Scale Factor",
+                      _scaleFactor,
+                      (value) => setState(
+                        () => _scaleFactor = value,
+                      ),
+                      max: 5,
                     ),
-                    max: 30,
-                  ),
-                  _buildSlider(
-                    "Animation Duration (ms)",
-                    animationDuration.inMilliseconds.toDouble(),
-                    (value) => setState(
-                      () => animationDuration =
-                          Duration(milliseconds: value.round()),
+                    _buildSlider(
+                      "Cross Axis Translate Factor",
+                      _crossTranslateFactor,
+                      (value) => setState(
+                        () => _crossTranslateFactor = value,
+                      ),
+                      min: -5,
+                      max: 5,
                     ),
-                    min: 0,
-                    max: 900,
-                    divisions: 90,
-                  ),
-                ],
+                    _buildSlider(
+                      "Radius Factor",
+                      _radiusFactor,
+                      (value) => setState(
+                        () => _radiusFactor = value,
+                      ),
+                      max: 15,
+                    ),
+                    _buildSlider(
+                      "Icon Spacing",
+                      _iconSpacing,
+                      (value) => setState(
+                        () => _iconSpacing = value,
+                      ),
+                      max: 30,
+                    ),
+                    _buildSlider(
+                      "Animation Duration (ms)",
+                      _animationDuration.inMilliseconds.toDouble(),
+                      (value) => setState(
+                        () => _animationDuration =
+                            Duration(milliseconds: value.round()),
+                      ),
+                      min: 0,
+                      max: 900,
+                      divisions: 90,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
           // Dock
           Positioned(
-            bottom: 0,
-            left: 0,
-            top: direction == Axis.horizontal ? 0 : null,
-            right: direction == Axis.horizontal ? 0 : null,
+            top: _direction == Axis.vertical
+                ? 0
+                : _crossTranslateFactor > 0
+                    ? _crossAxisPosition * screenSize.height
+                    : null,
+            bottom: _direction == Axis.vertical
+                ? 0
+                : _crossTranslateFactor < 0
+                    ? _crossAxisPosition * screenSize.height
+                    : null,
+            left: _direction == Axis.horizontal
+                ? 0
+                : _crossTranslateFactor > 0
+                    ? _crossAxisPosition * screenSize.width
+                    : null,
+            right: _direction == Axis.horizontal
+                ? 0
+                : _crossTranslateFactor < 0
+                    ? _crossAxisPosition * screenSize.width
+                    : null,
             child: ColoredBox(
               color: Colors.blue.withAlpha(26),
-              child: MacosDock(
-                direction: direction,
-                scaleFactor: scaleFactor,
-                crossTranslateFactor: translateFactor,
-                radiusFactor: radiusFactor,
-                iconSpacing: iconSpacing,
-                enableReordering: enableReordering,
-                onReorder: _handleReorder,
-                animationDuration: animationDuration,
-                children: (scale) => dockItems
-                    .map(
-                      (item) => Image.asset(item),
-                    )
-                    .toList(),
+              child: Center(
+                child: MacosDock(
+                  direction: _direction,
+                  scaleFactor: _scaleFactor,
+                  crossTranslateFactor: _crossTranslateFactor,
+                  radiusFactor: _radiusFactor,
+                  iconSpacing: _iconSpacing,
+                  enableReordering: _enableReordering,
+                  onReorder: _handleReorder,
+                  animationDuration: _animationDuration,
+                  children: (scale) => dockItems
+                      .map(
+                        (item) => Image.asset(item),
+                      )
+                      .toList(),
+                ),
               ),
             ),
           ),
@@ -173,7 +218,7 @@ class _MyHomePageState extends State<MyHomePage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '$label: ${value.toStringAsFixed(1)}',
+          '$label: ${value.toStringAsFixed(2)}',
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         Row(

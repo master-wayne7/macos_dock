@@ -17,11 +17,11 @@ import 'package:flutter/material.dart';
 ///   ],
 ///   iconSize: 50,
 ///   scaleFactor: 1.5,
-///   translateFactor: 1.0,
+///   crossTranslateFactor: 1.0,
 /// )
 /// ```
 class MacosDock extends StatefulWidget {
-  ///
+  /// [Axis.horizontal] or [Axis.vertical].
   final Axis direction;
 
   /// Function that returns a list of widgets to be displayed in the dock.
@@ -39,8 +39,8 @@ class MacosDock extends StatefulWidget {
   /// A value of 1.0 means normal scaling, while higher values increase the effect.
   final double scaleFactor;
 
-  /// Controls how much the icons move upward when scaled.
-  /// A value of 1.0 means normal translation, while higher values increase the effect.
+  /// Controls how much the icons move along the cross axis when scaled.
+  /// Positive values move from left/top to right/bottom direction.
   final double crossTranslateFactor;
 
   /// Controls the radius of influence for the hover effect.
@@ -172,7 +172,6 @@ class MacosDockState extends State<MacosDock> with TickerProviderStateMixin {
     final List<Widget> dockItems = [
       for (int i = 0; i < widget.children(0).length; i++)
         Container(
-          // 根据方向调整内边距
           padding: widget.direction == Axis.horizontal
               ? EdgeInsets.symmetric(horizontal: widget.iconSpacing / 2)
               : EdgeInsets.symmetric(vertical: widget.iconSpacing / 2),
@@ -311,7 +310,9 @@ class MacosDockState extends State<MacosDock> with TickerProviderStateMixin {
         : Flex(
             direction: widget.direction,
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.end,
+            crossAxisAlignment: widget.crossTranslateFactor > 0
+                ? CrossAxisAlignment.start
+                : CrossAxisAlignment.end,
             children: dockItems,
           );
 
@@ -404,12 +405,19 @@ class MacosDockState extends State<MacosDock> with TickerProviderStateMixin {
 
     // Calculate translation based on scale but independent of scale factor
     double baseScale = (scaleFactor - 1) / (widget.defaultMaxScale - 1);
-    // Apply translation factor independently
-    double translation =
-        widget.defaultMaxTranslate * baseScale * widget.crossTranslateFactor;
 
-    // 垂直方向时，偏移方向应该是水平方向（向左）
-    // 水平方向时，偏移方向是垂直方向（向上）
+    // Calculate base translation magnitude
+    double baseTranslation = widget.defaultMaxTranslate.abs() * baseScale;
+
+    // Apply cross translate factor with direction control
+    // Positive crossTranslateFactor moves from start to end direction
+    // For horizontal dock: positive moves up (negative Y)
+    // For vertical dock: positive moves left (negative X)
+    double translation = widget.direction == Axis.horizontal
+        ? baseTranslation * widget.crossTranslateFactor // negative Y for upward
+        : baseTranslation *
+            widget.crossTranslateFactor; // negative X for leftward
+
     return translation;
   }
 }
