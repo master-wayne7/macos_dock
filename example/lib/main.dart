@@ -36,6 +36,7 @@ class _MyHomePageState extends State<MyHomePage> {
   double radiusFactor = 5;
   double iconSpacing = 8.0;
   bool enableReordering = false;
+  Axis direction = Axis.vertical;
   Duration animationDuration = const Duration(milliseconds: 200);
 
   // List to store dock items
@@ -63,25 +64,8 @@ class _MyHomePageState extends State<MyHomePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Column(
-        mainAxisAlignment: MainAxisAlignment.end,
+      body: Stack(
         children: [
-          // Dock
-          MacosDock(
-            scaleFactor: scaleFactor,
-            translateFactor: translateFactor,
-            radiusFactor: radiusFactor,
-            iconSpacing: iconSpacing,
-            enableReordering: enableReordering,
-            onReorder: _handleReorder,
-            animationDuration: animationDuration,
-            children: (scale) => dockItems
-                .map(
-                  (item) => Image.asset(item),
-                )
-                .toList(),
-          ),
-
           // Control panel
           Card(
             margin: const EdgeInsets.all(16),
@@ -144,6 +128,31 @@ class _MyHomePageState extends State<MyHomePage> {
                     divisions: 90,
                   ),
                 ],
+              ),
+            ),
+          ),
+          // Dock
+          Positioned(
+            bottom: 0,
+            left: 0,
+            top: direction == Axis.horizontal ? 0 : null,
+            right: direction == Axis.horizontal ? 0 : null,
+            child: ColoredBox(
+              color: Colors.blue.withAlpha(26),
+              child: MacosDock(
+                direction: direction,
+                scaleFactor: scaleFactor,
+                crossTranslateFactor: translateFactor,
+                radiusFactor: radiusFactor,
+                iconSpacing: iconSpacing,
+                enableReordering: enableReordering,
+                onReorder: _handleReorder,
+                animationDuration: animationDuration,
+                children: (scale) => dockItems
+                    .map(
+                      (item) => Image.asset(item),
+                    )
+                    .toList(),
               ),
             ),
           ),

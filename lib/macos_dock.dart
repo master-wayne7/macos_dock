@@ -21,6 +21,9 @@ import 'package:flutter/material.dart';
 /// )
 /// ```
 class MacosDock extends StatefulWidget {
+  ///
+  final Axis direction;
+
   /// Function that returns a list of widgets to be displayed in the dock.
   /// The function receives the current scale factor as a parameter, allowing
   /// widgets to adapt to their scaled size.
@@ -38,7 +41,7 @@ class MacosDock extends StatefulWidget {
 
   /// Controls how much the icons move upward when scaled.
   /// A value of 1.0 means normal translation, while higher values increase the effect.
-  final double translateFactor;
+  final double crossTranslateFactor;
 
   /// Controls the radius of influence for the hover effect.
   /// A larger value means the scaling effect spreads to more neighboring icons.
@@ -67,10 +70,11 @@ class MacosDock extends StatefulWidget {
   const MacosDock({
     super.key,
     required this.children,
+    this.direction = Axis.horizontal,
     this.iconSize = 40,
     this.iconSpacing = 8,
     this.scaleFactor = 1,
-    this.translateFactor = 1,
+    this.crossTranslateFactor = 1,
     this.radiusFactor = 1,
     this.defaultMaxScale = 2.5,
     this.defaultMaxTranslate = -30,
@@ -168,8 +172,14 @@ class MacosDockState extends State<MacosDock> with TickerProviderStateMixin {
     final List<Widget> dockItems = [
       for (int i = 0; i < widget.children(0).length; i++)
         Container(
-          padding: EdgeInsets.symmetric(horizontal: widget.iconSpacing / 2),
-          alignment: Alignment.bottomCenter,
+          // 根据方向调整内边距
+          padding: widget.direction == Axis.horizontal
+              ? EdgeInsets.symmetric(horizontal: widget.iconSpacing / 2)
+              : EdgeInsets.symmetric(vertical: widget.iconSpacing / 2),
+          // 根据方向调整对齐方式
+          alignment: widget.direction == Axis.horizontal
+              ? Alignment.bottomCenter
+              : Alignment.centerRight,
           child: TweenAnimationBuilder<double>(
             duration: _animationDuration,
             curve: Curves.easeOutCubic,
@@ -181,20 +191,37 @@ class MacosDockState extends State<MacosDock> with TickerProviderStateMixin {
               return AnimatedBuilder(
                 animation: _bounceAnimations[i],
                 builder: (context, child) {
+                  // 根据方向调整偏移
                   return Transform.translate(
-                    offset: Offset(
-                        0, _getTranslation(scale) + _bounceAnimations[i].value),
+                    offset: widget.direction == Axis.horizontal
+                        ? Offset(0,
+                            _getTranslation(scale) + _bounceAnimations[i].value)
+                        : Offset(
+                            _getTranslation(scale) + _bounceAnimations[i].value,
+                            0),
                     child: AnimatedContainer(
-                      alignment: Alignment.bottomCenter,
+                      alignment: widget.direction == Axis.horizontal
+                          ? Alignment.bottomCenter
+                          : Alignment.centerRight,
                       duration: _animationDuration,
                       curve: Curves.easeOutCubic,
-                      width: _isDragging
-                          ? widget.iconSize
-                          : widget.iconSize * scale,
-                      height: _isDragging
-                          ? widget.iconSize
-                          : widget.iconSize * scale +
-                              (_getTranslation(scale)).abs(),
+                      // 根据方向调整宽高
+                      width: widget.direction == Axis.horizontal
+                          ? (_isDragging
+                              ? widget.iconSize
+                              : widget.iconSize * scale)
+                          : (_isDragging
+                              ? widget.iconSize
+                              : widget.iconSize * scale +
+                                  (_getTranslation(scale)).abs()),
+                      height: widget.direction == Axis.horizontal
+                          ? (_isDragging
+                              ? widget.iconSize
+                              : widget.iconSize * scale +
+                                  (_getTranslation(scale)).abs())
+                          : (_isDragging
+                              ? widget.iconSize
+                              : widget.iconSize * scale),
                       child: widget.children(scale)[i],
                     ),
                   );
@@ -207,14 +234,27 @@ class MacosDockState extends State<MacosDock> with TickerProviderStateMixin {
 
     Widget dockContent = widget.enableReordering
         ? SizedBox(
-            height: _isHovering && !_isDragging
-                ? (widget.iconSize *
-                        widget.defaultMaxScale *
-                        widget.scaleFactor) +
-                    (widget.defaultMaxTranslate.abs() * widget.translateFactor)
-                : widget.iconSize,
+            // 根据方向调整尺寸
+            width: widget.direction == Axis.vertical
+                ? (_isHovering && !_isDragging
+                    ? (widget.iconSize *
+                            widget.defaultMaxScale *
+                            widget.scaleFactor) +
+                        (widget.defaultMaxTranslate.abs() *
+                            widget.crossTranslateFactor)
+                    : widget.iconSize)
+                : null,
+            height: widget.direction == Axis.horizontal
+                ? (_isHovering && !_isDragging
+                    ? (widget.iconSize *
+                            widget.defaultMaxScale *
+                            widget.scaleFactor) +
+                        (widget.defaultMaxTranslate.abs() *
+                            widget.crossTranslateFactor)
+                    : widget.iconSize)
+                : null,
             child: ReorderableListView.builder(
-              scrollDirection: Axis.horizontal,
+              scrollDirection: widget.direction,
               shrinkWrap: true,
               buildDefaultDragHandles: false,
               proxyDecorator: (child, index, animation) {
@@ -268,7 +308,8 @@ class MacosDockState extends State<MacosDock> with TickerProviderStateMixin {
               },
             ),
           )
-        : Row(
+        : Flex(
+            direction: widget.direction,
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.end,
             children: dockItems,
@@ -311,7 +352,10 @@ class MacosDockState extends State<MacosDock> with TickerProviderStateMixin {
     double currentIconScale = _calculateBaseScale(index);
     position += (widget.iconSize * currentIconScale) / 2;
 
-    double distance = (_mousePosition!.dx - position).abs();
+    // 根据方向选择水平或垂直距离计算
+    double distance = widget.direction == Axis.horizontal
+        ? (_mousePosition!.dx - position).abs()
+        : (_mousePosition!.dy - position).abs();
     double normalizedDistance = distance / _hoverRadius;
 
     // Base influence with smoother falloff
@@ -331,9 +375,14 @@ class MacosDockState extends State<MacosDock> with TickerProviderStateMixin {
   double _calculateBaseScale(int index) {
     if (_mousePosition == null) return 1.0;
 
-    double iconCenterX =
+    // 根据方向计算图标中心位置
+    double iconCenterPosition =
         index * (widget.iconSize + widget.iconSpacing) + (widget.iconSize);
-    double distance = (_mousePosition!.dx - iconCenterX).abs();
+
+    // 根据方向选择水平或垂直距离计算
+    double distance = widget.direction == Axis.horizontal
+        ? (_mousePosition!.dx - iconCenterPosition).abs()
+        : (_mousePosition!.dy - iconCenterPosition).abs();
     double normalizedDistance = distance / _hoverRadius;
 
     // Base influence with smoother falloff
@@ -356,6 +405,11 @@ class MacosDockState extends State<MacosDock> with TickerProviderStateMixin {
     // Calculate translation based on scale but independent of scale factor
     double baseScale = (scaleFactor - 1) / (widget.defaultMaxScale - 1);
     // Apply translation factor independently
-    return widget.defaultMaxTranslate * baseScale * widget.translateFactor;
+    double translation =
+        widget.defaultMaxTranslate * baseScale * widget.crossTranslateFactor;
+
+    // 垂直方向时，偏移方向应该是水平方向（向左）
+    // 水平方向时，偏移方向是垂直方向（向上）
+    return translation;
   }
 }

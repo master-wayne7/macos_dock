@@ -19,10 +19,5 @@ dev_dependencies:
 example: main.dart
 
 flutter:
-platforms:
-  linux:
-  macos:
-  web:
-  windows:
 funding:
   - https://www.buymeacoffee.com/ronitrameja
